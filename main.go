@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"unicode/utf8"
@@ -37,8 +38,28 @@ func (f overlayFS) Open(name string) (fs.File, error) {
 	return f.fallback.Open(name)
 }
 
+// templateData contains the values available to the index template.
+type templateData struct {
+	Message   string
+	BrandName string
+	BrandURL  string
+	BrandHost string
+	BrandLogo string
+}
+
 func main() {
 	addr := ":" + getEnv("PORT", "8080")
+	brandName := getEnv("BRAND_NAME", "Podplane")
+	brandURL := getEnv("BRAND_URL", "https://podplane.dev")
+	parsedBrandURL, err := url.Parse(brandURL)
+	if err != nil || parsedBrandURL.Host == "" || (parsedBrandURL.Scheme != "http" && parsedBrandURL.Scheme != "https") {
+		log.Fatal("BRAND_URL must be an absolute HTTP or HTTPS URL")
+	}
+	brandLogo, configured := os.LookupEnv("BRAND_LOGO")
+	if !configured {
+		brandLogo = "logo.svg"
+	}
+
 	certFile := os.Getenv("TLS_CERT_FILE")
 	keyFile := os.Getenv("TLS_KEY_FILE")
 	if (certFile == "") != (keyFile == "") {
@@ -58,7 +79,13 @@ func main() {
 	}
 
 	message := helloMessage()
-	indexHTML, err := renderIndex(site, message)
+	indexHTML, err := renderIndex(site, templateData{
+		Message:   message,
+		BrandName: brandName,
+		BrandURL:  brandURL,
+		BrandHost: parsedBrandURL.Host,
+		BrandLogo: brandLogo,
+	})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -92,17 +119,13 @@ func main() {
 }
 
 // renderIndex renders the site's index page with message as the page heading.
-func renderIndex(site fs.FS, message string) ([]byte, error) {
+func renderIndex(site fs.FS, data templateData) ([]byte, error) {
 	index, err := template.ParseFS(site, "index.html")
 	if err != nil {
 		return nil, err
 	}
 	var page bytes.Buffer
-	err = index.Execute(&page, struct {
-		Message string
-	}{
-		Message: message,
-	})
+	err = index.Execute(&page, data)
 	return page.Bytes(), err
 }
 

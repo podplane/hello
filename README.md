@@ -62,7 +62,9 @@ docker run --rm -p 8080:8080 \
   ghcr.io/podplane/hello:latest
 ```
 
-Override `index.html`, `index.css`, `logo.svg`, `favicon.svg`, or `favicon.ico`. `index.html` is a Go HTML template with `{{ .Message }}` available. All files in this directory are public; do not store secrets there.
+Override `index.html`, `index.css`, `logo.svg`, `favicon.svg`, or `favicon.ico`. `index.html` receives `.Message`, `.BrandName`, `.BrandURL`, `.BrandHost`, and `.BrandLogo`. All files in this directory are public; do not store secrets there.
+
+If you don't want to change any tmeplates/assets and just want to change the branding, you can set `BRAND_NAME` and `BRAND_URL` to replace the default `Podplane` and `https://podplane.dev` values. `BRAND_LOGO` defaults to `logo.svg`; set it to another path or URL, or explicitly set it empty to show the brand name as text instead of the logo.
 
 ## Learn More
 

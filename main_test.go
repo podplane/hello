@@ -14,7 +14,13 @@ import (
 
 // TestRenderIndexUsesConfiguredMessage verifies message rendering and escaping.
 func TestRenderIndexUsesConfiguredMessage(t *testing.T) {
-	body, err := renderIndex(content, `Hello <@TestRenderIndexUsesConfiguredMessage>!`)
+	body, err := renderIndex(content, templateData{
+		Message:   `Hello <@TestRenderIndexUsesConfiguredMessage>!`,
+		BrandName: "Podplane",
+		BrandURL:  "https://podplane.dev",
+		BrandHost: "podplane.dev",
+		BrandLogo: "logo.svg",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +47,7 @@ func TestHelloMessageReadsAbsoluteFilePath(t *testing.T) {
 		t.Fatalf("message = %q, want file contents", message)
 	}
 
-	body, err := renderIndex(content, message)
+	body, err := renderIndex(content, templateData{Message: message})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +65,7 @@ func TestOverlayFSOverridesTemplateFilesAndFallsBack(t *testing.T) {
 	}
 
 	site := overlayFS{override: os.DirFS(dir), fallback: content}
-	body, err := renderIndex(site, "Hello from Podmin")
+	body, err := renderIndex(site, templateData{Message: "Hello from Podmin"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,6 +83,48 @@ func TestOverlayFSOverridesTemplateFilesAndFallsBack(t *testing.T) {
 	}
 	if string(got) != string(want) {
 		t.Fatal("missing template file did not fall back to embedded content")
+	}
+}
+
+// TestRenderIndexCanReplaceLogoWithBrandName verifies the text logo fallback.
+func TestRenderIndexCanReplaceLogoWithBrandName(t *testing.T) {
+	body, err := renderIndex(content, templateData{
+		Message:   "Hello",
+		BrandName: "Podmin",
+		BrandURL:  "https://podmin.dev",
+		BrandHost: "podmin.dev",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(body)
+	if !strings.Contains(page, `<h1 class="brand-name">Podmin</h1>`) {
+		t.Fatalf("body does not contain brand heading:\n%s", body)
+	}
+	if strings.Contains(page, `<img`) {
+		t.Fatalf("body contains hidden logo:\n%s", body)
+	}
+	if !strings.Contains(page, `<h2 class="message">Hello`) {
+		t.Fatalf("body does not contain h2 message:\n%s", body)
+	}
+	if !strings.Contains(page, `href="https://podmin.dev"`) || !strings.Contains(page, `>podmin.dev</a>`) {
+		t.Fatalf("body does not contain brand URL:\n%s", body)
+	}
+}
+
+// TestRenderIndexUsesRemoteBrandLogo verifies remote image URLs.
+func TestRenderIndexUsesRemoteBrandLogo(t *testing.T) {
+	body, err := renderIndex(content, templateData{
+		BrandName: "Podmin",
+		BrandURL:  "https://podmin.dev",
+		BrandHost: "podmin.dev",
+		BrandLogo: "https://podmin.dev/logo.svg",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `src="https://podmin.dev/logo.svg"`) {
+		t.Fatalf("body does not contain remote logo:\n%s", body)
 	}
 }
 

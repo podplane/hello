@@ -60,7 +60,7 @@ body {
   content: "";
 }
 
-h1 {
+.message {
   display: flex;
   margin: 0.5rem 0 1.5rem;
   padding: 1rem;
@@ -73,7 +73,7 @@ h1 {
   letter-spacing: 0;
 }
 
-h1 span {
+.message span {
   display: none;
   width: 0.08em;
   margin-left: 0.08em;
@@ -99,8 +99,10 @@ a:hover {
   color: #0f2ec2;
 }
 
-.brand {
+.brand,
+.brand-name {
   display: block;
+  margin: 0;
   padding: 1rem 3.5rem 1.5rem 3rem;
 }
 
@@ -108,6 +110,15 @@ a:hover {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.brand-name {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: clamp(2rem, 8vw, 4rem);
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
 }
 
 .more {
@@ -139,7 +150,7 @@ a:hover {
     width: min(58vw, 56rem);
   }
 
-  h1 span {
+  .message span {
     display: inline-block;
   }
 }

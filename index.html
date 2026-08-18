@@ -9,7 +9,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>Hello from Podplane</title>
+    <title>Hello from {{ .BrandName }}</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="alternate icon" href="./favicon.ico">
     <link rel="stylesheet" href="./index.css">
@@ -18,13 +18,17 @@
     <main class="page">
       <div class="wrap">
         <section class="bubble" aria-label="Message">
-          <a class="brand" href="https://podplane.dev" rel="nofollow" target="_blank" aria-label="Podplane">
-          <img src="./logo.svg" alt="Podplane">
-        </a>
-          <h1>{{ .Message }}<span aria-hidden="true"></span></h1>
+          {{ if .BrandLogo }}
+          <a class="brand" href="{{ .BrandURL }}" rel="nofollow" target="_blank" aria-label="{{ .BrandName }}">
+            <img src="{{ .BrandLogo }}" alt="{{ .BrandName }}">
+          </a>
+          {{ else }}
+          <h1 class="brand-name">{{ .BrandName }}</h1>
+          {{ end }}
+          <h2 class="message">{{ .Message }}<span aria-hidden="true"></span></h2>
           <p class="more">
             Learn more at
-            <a href="https://podplane.dev" rel="nofollow" target="_blank">podplane.dev</a>
+            <a href="{{ .BrandURL }}" rel="nofollow" target="_blank">{{ .BrandHost }}</a>
           </p>
         </section>
       </div>
