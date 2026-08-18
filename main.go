@@ -9,6 +9,7 @@ import (
 	"embed"
 	"html/template"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -18,8 +19,23 @@ import (
 
 const maxMessageFileSize = 200 * 1024
 
-//go:embed index.html index.css podplane-logo.svg favicon.svg favicon.ico
+//go:embed index.html index.css logo.svg favicon.svg favicon.ico
 var content embed.FS
+
+// overlayFS reads from override first and falls back to fallback for missing files.
+type overlayFS struct {
+	override fs.FS
+	fallback fs.FS
+}
+
+// Open opens name from the override or, when absent, from the fallback.
+func (f overlayFS) Open(name string) (fs.File, error) {
+	file, err := f.override.Open(name)
+	if err == nil || !os.IsNotExist(err) {
+		return file, err
+	}
+	return f.fallback.Open(name)
+}
 
 func main() {
 	addr := ":" + getEnv("PORT", "8080")
@@ -29,13 +45,25 @@ func main() {
 		log.Fatal("TLS_CERT_FILE and TLS_KEY_FILE must either both be set or both be unset")
 	}
 
+	var site fs.FS = content
+	if dir := os.Getenv("TEMPLATES_DIR"); dir != "" {
+		info, err := os.Stat(dir)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if !info.IsDir() {
+			log.Fatalf("TEMPLATES_DIR %q is not a directory", dir)
+		}
+		site = overlayFS{override: os.DirFS(dir), fallback: content}
+	}
+
 	message := helloMessage()
-	indexHTML, err := renderIndex(message)
+	indexHTML, err := renderIndex(site, message)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	files := http.FileServer(http.FS(content))
+	files := http.FileServer(http.FS(site))
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -63,11 +91,14 @@ func main() {
 	}
 }
 
-// renderIndex renders the embedded index page with message as the page heading.
-func renderIndex(message string) ([]byte, error) {
-	index := template.Must(template.ParseFS(content, "index.html"))
+// renderIndex renders the site's index page with message as the page heading.
+func renderIndex(site fs.FS, message string) ([]byte, error) {
+	index, err := template.ParseFS(site, "index.html")
+	if err != nil {
+		return nil, err
+	}
 	var page bytes.Buffer
-	err := index.Execute(&page, struct {
+	err = index.Execute(&page, struct {
 		Message string
 	}{
 		Message: message,

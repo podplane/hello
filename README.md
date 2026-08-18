@@ -51,6 +51,19 @@ curl --cacert "$PWD/tls.crt" https://localhost:8443/healthz
 
 HTTPS mode does not start a separate HTTP listener. Configure both TLS variables or neither; setting only one causes the container to exit with a configuration error. The `/healthz` route remains available over the selected protocol, and HTTPS deployments can alternatively use a TCP health probe against the application port.
 
+### Custom templates and assets
+
+Set `TEMPLATES_DIR` to a directory of overrides. Files replace built-ins with the same relative path; missing files use the embedded defaults.
+
+```console
+docker run --rm -p 8080:8080 \
+  -e TEMPLATES_DIR=/templates \
+  -v "$PWD/templates:/templates:ro" \
+  ghcr.io/podplane/hello:latest
+```
+
+Override `index.html`, `index.css`, `logo.svg`, `favicon.svg`, or `favicon.ico`. `index.html` is a Go HTML template with `{{ .Message }}` available. All files in this directory are public; do not store secrets there.
+
 ## Learn More
 
 Read more about how templates work in the Podplane [templates documentation](https://podplane.dev/docs/templates).

@@ -5,14 +5,16 @@
 package main
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
+// TestRenderIndexUsesConfiguredMessage verifies message rendering and escaping.
 func TestRenderIndexUsesConfiguredMessage(t *testing.T) {
-	body, err := renderIndex(`Hello <@TestRenderIndexUsesConfiguredMessage>!`)
+	body, err := renderIndex(content, `Hello <@TestRenderIndexUsesConfiguredMessage>!`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,6 +28,7 @@ func TestRenderIndexUsesConfiguredMessage(t *testing.T) {
 	}
 }
 
+// TestHelloMessageReadsAbsoluteFilePath verifies file-backed messages.
 func TestHelloMessageReadsAbsoluteFilePath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "message.txt")
 	if err := os.WriteFile(path, []byte("Secret <message>\n"), 0o600); err != nil {
@@ -38,7 +41,7 @@ func TestHelloMessageReadsAbsoluteFilePath(t *testing.T) {
 		t.Fatalf("message = %q, want file contents", message)
 	}
 
-	body, err := renderIndex(message)
+	body, err := renderIndex(content, message)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,6 +50,37 @@ func TestHelloMessageReadsAbsoluteFilePath(t *testing.T) {
 	}
 }
 
+// TestOverlayFSOverridesTemplateFilesAndFallsBack verifies partial overrides.
+func TestOverlayFSOverridesTemplateFilesAndFallsBack(t *testing.T) {
+	dir := t.TempDir()
+	customIndex := []byte(`<title>Podmin</title><h1>{{ .Message }}</h1>`)
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), customIndex, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	site := overlayFS{override: os.DirFS(dir), fallback: content}
+	body, err := renderIndex(site, "Hello from Podmin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "Podmin") || !strings.Contains(string(body), "Hello from Podmin") {
+		t.Fatalf("body does not contain custom template and message:\n%s", body)
+	}
+
+	got, err := fs.ReadFile(site, "index.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := content.ReadFile("index.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatal("missing template file did not fall back to embedded content")
+	}
+}
+
+// TestHelloMessageReturnsReadErrorForMissingFile verifies missing file errors.
 func TestHelloMessageReturnsReadErrorForMissingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.txt")
 	t.Setenv("HELLO_MESSAGE", path)
@@ -57,6 +91,7 @@ func TestHelloMessageReturnsReadErrorForMissingFile(t *testing.T) {
 	}
 }
 
+// TestHelloMessageRejectsOversizedFiles verifies the message size limit.
 func TestHelloMessageRejectsOversizedFiles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "message.txt")
 	contents := strings.Repeat("a", maxMessageFileSize+1)
@@ -71,6 +106,7 @@ func TestHelloMessageRejectsOversizedFiles(t *testing.T) {
 	}
 }
 
+// TestHelloMessageRejectsBinaryData verifies that messages must be UTF-8 text.
 func TestHelloMessageRejectsBinaryData(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "message.txt")
 	if err := os.WriteFile(path, []byte{'h', 'i', 0x00}, 0o600); err != nil {
