@@ -22,6 +22,35 @@ If `HELLO_MESSAGE` is not set, the page shows `Hello, World!` by default.
 
 The image listens on port 8080 by default; set `PORT` to choose a different port.
 
+### HTTP
+
+By default, the container serves HTTP on its listening port. You can test this with:
+
+```console
+docker run --rm -p 8080:8080 ghcr.io/podplane/hello:latest
+
+curl http://localhost:8080/healthz
+```
+
+### HTTPS
+
+If you set both `TLS_CERT_FILE` and `TLS_KEY_FILE`, the container will serve HTTPS instead of HTTP on the configured listening port.
+
+Those files must not be included in the image, and should be mounted into the container read-only. For example, mount a certificate and private key at `/tls/tls.crt` and `/tls/tls.key` and test HTTPS with:
+
+```console
+docker run --rm -p 8443:8080 \
+  -e TLS_CERT_FILE=/tls/tls.crt \
+  -e TLS_KEY_FILE=/tls/tls.key \
+  -v "$PWD/tls.crt:/tls/tls.crt:ro" \
+  -v "$PWD/tls.key:/tls/tls.key:ro" \
+  ghcr.io/podplane/hello:latest
+
+curl --cacert "$PWD/tls.crt" https://localhost:8443/healthz
+```
+
+HTTPS mode does not start a separate HTTP listener. Configure both TLS variables or neither; setting only one causes the container to exit with a configuration error. The `/healthz` route remains available over the selected protocol, and HTTPS deployments can alternatively use a TCP health probe against the application port.
+
 ## Learn More
 
 Read more about how templates work in the Podplane [templates documentation](https://podplane.dev/docs/templates).

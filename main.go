@@ -23,6 +23,12 @@ var content embed.FS
 
 func main() {
 	addr := ":" + getEnv("PORT", "8080")
+	certFile := os.Getenv("TLS_CERT_FILE")
+	keyFile := os.Getenv("TLS_KEY_FILE")
+	if (certFile == "") != (keyFile == "") {
+		log.Fatal("TLS_CERT_FILE and TLS_KEY_FILE must either both be set or both be unset")
+	}
+
 	message := helloMessage()
 	indexHTML, err := renderIndex(message)
 	if err != nil {
@@ -45,8 +51,14 @@ func main() {
 			log.Printf("write index: %v", err)
 		}
 	})
+
 	log.Printf("serving hello page on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
+	if certFile != "" {
+		err = http.ListenAndServeTLS(addr, certFile, keyFile, mux)
+	} else {
+		err = http.ListenAndServe(addr, mux)
+	}
+	if err != nil {
 		log.Fatal(err)
 	}
 }
@@ -85,7 +97,11 @@ func helloMessage() string {
 	if err != nil {
 		return err.Error()
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			log.Printf("close %s: %v", message, err)
+		}
+	}()
 
 	contents, err := io.ReadAll(io.LimitReader(file, maxMessageFileSize+1))
 	if err != nil {
